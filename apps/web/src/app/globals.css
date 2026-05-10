@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --background: 255 255 255;
+  --foreground: 15 23 42;
+  --muted: 241 245 249;
+  --muted-foreground: 100 116 139;
+  --primary: 15 23 42;
+  --primary-foreground: 248 250 252;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: 2 6 23;
+  --foreground: 226 232 240;
+  --muted: 15 23 42;
+  --muted-foreground: 148 163 184;
+  --primary: 226 232 240;
+  --primary-foreground: 2 6 23;
+}
+
+.bg-background {
+  background-color: rgb(var(--background));
+}
+.text-foreground {
+  color: rgb(var(--foreground));
+}
+.bg-muted {
+  background-color: rgb(var(--muted));
+}
+.text-muted-foreground {
+  color: rgb(var(--muted-foreground));
+}
+.bg-primary {
+  background-color: rgb(var(--primary));
+}
+.text-primary-foreground {
+  color: rgb(var(--primary-foreground));
+}

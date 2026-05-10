@@ -1,0 +1,393 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id        String    @id @default(uuid())
+  name      String
+  slug      String    @unique
+  planKey   String    @default("free")
+  status    String    @default("active")
+  settings  Json      @default("{}")
+  branding  Json      @default("{}")
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  garages                Garage[]
+  members                TenantMember[]
+  vehicles               Vehicle[]
+  parts                  Part[]
+  invoices               Invoice[]
+  invoiceLines           InvoiceLine[]
+  jobCards               JobCard[]
+  jobCardLines           JobCardLine[]
+  jobAssignments         JobAssignment[]
+  stockMovements         StockMovement[]
+  auditLogs              AuditLog[]
+  outboxEvents           OutboxEvent[]
+  notificationTemplates  NotificationTemplate[]
+  notificationDeliveries NotificationDelivery[]
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String
+  displayName     String?
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  disabledAt      DateTime?
+
+  memberships             TenantMember[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+}
+
+model TenantMember {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  roleKey   String
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  key       String
+  name      String
+  createdAt DateTime @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+}
+
+model RolePermission {
+  id           String   @id @default(uuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+}
+
+model Session {
+  id         String    @id @default(uuid())
+  tenantId   String?
+  userId     String
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+
+  deviceName String?
+  userAgent  String?
+  ip         String?
+
+  user User @relation(fields: [userId], references: [id])
+
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@index([tenantId])
+  @@index([revokedAt])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  sessionId    String
+  tokenHash    String
+  familyId     String
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  rotatedAt    DateTime?
+  revokedAt    DateTime?
+  replacedById String?
+
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@unique([tokenHash])
+  @@index([sessionId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Garage {
+  id        String    @id @default(uuid())
+  tenantId  String
+  name      String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  vehicles Vehicle[]
+
+  @@index([tenantId])
+}
+
+model Vehicle {
+  id             String    @id @default(uuid())
+  tenantId       String
+  garageId       String?
+  vehicleType    String
+  registrationNo String
+  vin            String?
+  engineNo       String?
+  customerName   String?
+  customerPhone  String?
+  customerEmail  String?
+  createdAt      DateTime  @default(now())
+  deletedAt      DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  garage   Garage?   @relation(fields: [garageId], references: [id])
+  jobCards JobCard[]
+
+  @@unique([tenantId, registrationNo])
+  @@index([tenantId])
+  @@index([garageId])
+}
+
+model JobCard {
+  id         String    @id @default(uuid())
+  tenantId   String
+  vehicleId  String
+  status     String
+  odometerKm Int?
+  notes      String?
+  openedAt   DateTime  @default(now())
+  closedAt   DateTime?
+  deletedAt  DateTime?
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  vehicle     Vehicle         @relation(fields: [vehicleId], references: [id])
+  lines       JobCardLine[]
+  assignments JobAssignment[]
+
+  @@index([tenantId])
+  @@index([vehicleId])
+}
+
+model JobAssignment {
+  id             String    @id @default(uuid())
+  tenantId       String
+  jobCardId      String
+  mechanicUserId String
+  assignedAt     DateTime  @default(now())
+  unassignedAt   DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  jobCard JobCard @relation(fields: [jobCardId], references: [id])
+
+  @@index([tenantId])
+  @@index([jobCardId])
+  @@index([mechanicUserId])
+}
+
+model JobCardLine {
+  id        String   @id @default(uuid())
+  tenantId  String
+  jobCardId String
+  kind      String
+  title     String
+  quantity  Decimal? @db.Decimal(12, 2)
+  unitPrice Decimal? @db.Decimal(12, 2)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  jobCard JobCard @relation(fields: [jobCardId], references: [id])
+
+  @@index([tenantId])
+  @@index([jobCardId])
+}
+
+model Invoice {
+  id        String    @id @default(uuid())
+  tenantId  String
+  number    String
+  status    String
+  currency  String    @default("INR")
+  issuedAt  DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id])
+  lines  InvoiceLine[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId])
+}
+
+model InvoiceLine {
+  id        String  @id @default(uuid())
+  tenantId  String
+  invoiceId String
+  title     String
+  quantity  Decimal @db.Decimal(12, 2)
+  unitPrice Decimal @db.Decimal(12, 2)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([tenantId])
+  @@index([invoiceId])
+}
+
+model Part {
+  id        String    @id @default(uuid())
+  tenantId  String
+  sku       String
+  name      String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  movements StockMovement[]
+
+  @@unique([tenantId, sku])
+  @@index([tenantId])
+}
+
+model StockMovement {
+  id         String   @id @default(uuid())
+  tenantId   String
+  partId     String
+  kind       String
+  quantity   Decimal  @db.Decimal(12, 2)
+  occurredAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  part   Part   @relation(fields: [partId], references: [id])
+
+  @@index([tenantId])
+  @@index([partId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  tenantId    String
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String
+  metadata    Json
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([entityType, entityId])
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  tenantId      String
+  topic         String
+  payload       Json
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
+  createdAt     DateTime  @default(now())
+  processedAt   DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([status, nextAttemptAt])
+}
+
+model NotificationTemplate {
+  id        String    @id @default(uuid())
+  tenantId  String
+  key       String
+  channel   String
+  locale    String    @default("en")
+  subject   String?
+  body      String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key, channel, locale])
+  @@index([tenantId])
+  @@index([key])
+}
+
+model NotificationDelivery {
+  id             String    @id @default(uuid())
+  tenantId       String
+  userId         String?
+  channel        String
+  destination    String
+  templateKey    String?
+  idempotencyKey String
+  status         String    @default("pending")
+  attempts       Int       @default(0)
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([status])
+}

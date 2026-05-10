@@ -1,0 +1,42 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  build_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - name: Start infra (docker compose)
+        run: docker compose -f infra/docker-compose.test.yml up -d
+      - name: Wait infra healthy
+        run: |
+          for svc in postgres redis mailhog; do
+            id="$(docker compose -f infra/docker-compose.test.yml ps -q "$svc")"
+            echo "waiting $svc ($id)..."
+            for i in $(seq 1 60); do
+              status="$(docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null || true)"
+              if [ "$status" = "healthy" ]; then echo "$svc healthy"; break; fi
+              sleep 2
+              if [ "$i" = "60" ]; then docker logs "$id" || true; exit 1; fi
+            done
+          done
+      - name: Migrate + seed (test DB)
+        run: |
+          export DATABASE_URL="postgresql://postgres:postgres@localhost:55432/servicemanagement_test"
+          npm run db:migrate
+          npm run db:seed
+      - name: Integration / security / reliability suites
+        run: |
+          export DATABASE_URL="postgresql://postgres:postgres@localhost:55432/servicemanagement_test"
+          export REDIS_URL="redis://localhost:56379"
+          export TELEGRAM_BOT_TOKEN="test-token"
+          npm run test:integration
