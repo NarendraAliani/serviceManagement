@@ -33,7 +33,7 @@
     "@types/node": "^20.14.12",
     "@typescript-eslint/eslint-plugin": "^8.0.1",
     "@typescript-eslint/parser": "^8.0.1",
-    "eslint": "^9.9.0",
+    "eslint": "^10.3.0",
     "typescript": "^5.5.4",
     "tsx": "^4.16.2",
     "vitest": "^2.0.5"
